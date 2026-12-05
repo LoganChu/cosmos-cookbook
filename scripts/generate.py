@@ -2,6 +2,7 @@
 
     python scripts/generate.py                       # Edge, bundled image -> 5 s of 480p video
     python scripts/generate.py --frames 49 --size 256
+    python scripts/generate.py --frames 189 --image first.jpg --prompt-file prompt.json   # JSON ("upsampled") prompt
     python scripts/generate.py --image scene.jpg --prompt "The forklift backs away from the shelf."
     python scripts/generate.py --model nano --offload sequential --prompt "A robot arm stacks two cubes."
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
 import torch
 
@@ -52,11 +54,14 @@ def main() -> None:
     parser.add_argument("--model", default="edge")
     parser.add_argument("--image", help="first frame; omit for text-to-video (Nano only)")
     parser.add_argument("--prompt")
+    parser.add_argument("--prompt-file", help="prompt from a file; JSON files are sent compacted, like NVIDIA's examples")
     parser.add_argument("--size", type=int, default=480, choices=sorted(SIZES))
-    parser.add_argument("--frames", type=int, default=121, help="Edge supports 50-150")
+    parser.add_argument("--frames", type=int, default=121,
+                        help="Edge's serving range is 50-150; NVIDIA benchmarks it at 189 (7.9 s at 24 fps)")
     parser.add_argument("--fps", type=int, default=24)
     parser.add_argument("--steps", type=int, default=20)
     parser.add_argument("--guidance", type=float, default=6.0)
+    parser.add_argument("--shift", type=float, default=12.0, help="flow shift: Edge card uses 12, Nano card 10")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--offload", default="none", choices=OFFLOAD_MODES)
     parser.add_argument("--tile-vae", action="store_true", help="lower peak VRAM at 480p and above")
@@ -67,6 +72,9 @@ def main() -> None:
     from diffusers.utils import export_to_video, load_image
 
     image_path, prompt = args.image, args.prompt
+    if args.prompt_file:
+        text = Path(args.prompt_file).read_text()
+        prompt = json.dumps(json.loads(text)) if args.prompt_file.endswith(".json") else text.strip()
     if image_path is None and prompt is None:
         # NVIDIA's example: an image plus a JSON-structured ("upsampled") prompt.
         image_path = str(asset(args.model, "assets/example_i2v_input.jpg"))
@@ -75,7 +83,7 @@ def main() -> None:
 
     with measure("load"):
         pipe = load_pipeline(args.model, args.offload, args.guardrails, args.tile_vae)
-    set_flow_shift(pipe, 12.0)
+    set_flow_shift(pipe, args.shift)
 
     width, height = SIZES[args.size]
     kwargs = dict(

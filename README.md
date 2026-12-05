@@ -8,6 +8,7 @@ explanation of how the models work and where they sit in a Physical AI stack.
 - [docs/vram-fit.md](docs/vram-fit.md): every Cosmos model against a 32 GB card, quantized and not
 - [docs/gr00t2.md](docs/gr00t2.md): GR00T 2 walkthrough: how the model works, a miniature of it to train, speed up and fine-tune, and GR00T N1.7 running for comparison
 - [docs/sim.md](docs/sim.md): the Edge DROID policy driving a simulated robot: type instructions, change the CFG scale between plans, compare what it imagined with what happened
+- [docs/serving-benchmark.md](docs/serving-benchmark.md): vLLM-Omni, SGLang and NIM serving Edge video and the DROID policy, measured against Diffusers on this card
 
 ## Setup
 
@@ -94,9 +95,9 @@ Details, quantization options and the older Cosmos models are in
 - **Guardrails are off by default.** NVIDIA's safety checker lives in the gated repo
   `nvidia/Cosmos-1.0-Guardrail` (35 GB). Accept its terms on Hugging Face, then pass
   `--guardrails`.
-- **Serving (`make serve-reasoner`, `make serve-generator`) is untested here.** The targets
-  use NVIDIA's documented vLLM containers, but Docker on this machine has no NVIDIA
-  container toolkit, so containers cannot see the GPU until that is installed.
+- **Serving.** Docker can now reach the GPU. vLLM-Omni and SGLang both serve Edge faster
+  than the Diffusers scripts: see [docs/serving-benchmark.md](docs/serving-benchmark.md).
+  `make serve-reasoner` and `make serve-generator` themselves have not been run.
 - **Shared GPU.** `COSMOS_VRAM_CAP_GIB=12 make generate` makes a run fail at 12 GiB rather
   than crowd out another job.
 - With thinking disabled (`--no-thinking`), Edge appends bracketed spans such as

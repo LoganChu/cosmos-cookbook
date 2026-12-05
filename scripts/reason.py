@@ -51,11 +51,13 @@ def read_video(path: str) -> tuple[list, float]:
 
 def ask(processor, model, prompt: str, *, image: str | None = None, frames: list | None = None,
         native_fps: float | None = None, sample_fps: float = 4.0,
-        max_new_tokens: int = 512, thinking: bool = True) -> tuple[str, int]:
+        max_new_tokens: int = 512, thinking: bool = True, sample: bool = False) -> tuple[str, int]:
     """Send one chat turn. Returns the reply and the number of generated tokens.
 
     For video, pass every decoded frame with its native frame rate; the processor then
     subsamples to `sample_fps` and stamps the frames with correct times.
+    `sample=True` uses the checkpoint's generation_config (Nano: temperature 0.7, top-p 0.8,
+    top-k 20) instead of greedy decoding, which can loop on long descriptions.
     """
     from transformers.video_utils import VideoMetadata
 
@@ -73,7 +75,7 @@ def ask(processor, model, prompt: str, *, image: str | None = None, frames: list
         tokenize=True, add_generation_prompt=True, return_dict=True, return_tensors="pt",
         enable_thinking=thinking, processor_kwargs=processor_kwargs,
     ).to(model.device, torch.bfloat16)
-    out = model.generate(**inputs, do_sample=False, max_new_tokens=max_new_tokens)
+    out = model.generate(**inputs, do_sample=sample, max_new_tokens=max_new_tokens)
     new_tokens = out[0][inputs.input_ids.shape[1]:]
     return processor.decode(new_tokens, skip_special_tokens=True), len(new_tokens)
 
